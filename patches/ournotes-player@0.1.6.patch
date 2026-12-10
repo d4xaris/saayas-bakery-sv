@@ -478,3 +478,157 @@ new file mode 100644
 +  greatFraction: number,
 +  justFraction: number,
 +): Record<string, unknown>;
+diff --git a/src/engine/ugui.js b/src/engine/ugui.js
+--- a/src/engine/ugui.js
++++ b/src/engine/ugui.js
+@@ -247,6 +247,18 @@
+       return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+     }
+     if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++    if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++      const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++      if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++      const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++      if (amount < 0.001) return m;
++      const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++      const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++      if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++      else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++      m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++      return m;
++    }
+     throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+   },
+ 
+diff --git a/dist/ournotes-player.element.js b/dist/ournotes-player.element.js
+--- a/dist/ournotes-player.element.js
++++ b/dist/ournotes-player.element.js
+@@ -5819,6 +5819,18 @@
+       return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+     }
+     if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++    if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++      const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++      if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++      const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++      if (amount < 0.001) return m;
++      const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++      const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++      if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++      else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++      m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++      return m;
++    }
+     throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+   },
+   // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/dist/ournotes-player.global.js b/dist/ournotes-player.global.js
+--- a/dist/ournotes-player.global.js
++++ b/dist/ournotes-player.global.js
+@@ -5853,6 +5853,18 @@
+         return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+       }
+       if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++      if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++        const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++        if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++        const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++        if (amount < 0.001) return m;
++        const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++        const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++        if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++        else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++        m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++        return m;
++      }
+       throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+     },
+     // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/dist/ournotes-player.js b/dist/ournotes-player.js
+--- a/dist/ournotes-player.js
++++ b/dist/ournotes-player.js
+@@ -5819,6 +5819,18 @@
+       return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+     }
+     if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++    if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++      const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++      if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++      const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++      if (amount < 0.001) return m;
++      const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++      const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++      if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++      else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++      m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++      return m;
++    }
+     throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+   },
+   // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/dist/ournotes-player.story.element.js b/dist/ournotes-player.story.element.js
+--- a/dist/ournotes-player.story.element.js
++++ b/dist/ournotes-player.story.element.js
+@@ -2703,6 +2703,18 @@
+       return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+     }
+     if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++    if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++      const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++      if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++      const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++      if (amount < 0.001) return m;
++      const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++      const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++      if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++      else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++      m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++      return m;
++    }
+     throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+   },
+   // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/dist/ournotes-player.story.global.js b/dist/ournotes-player.story.global.js
+--- a/dist/ournotes-player.story.global.js
++++ b/dist/ournotes-player.story.global.js
+@@ -2756,6 +2756,18 @@
+         return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+       }
+       if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++      if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++        const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++        if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++        const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++        if (amount < 0.001) return m;
++        const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++        const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++        if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++        else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++        m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++        return m;
++      }
+       throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+     },
+     // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/dist/ournotes-player.story.js b/dist/ournotes-player.story.js
+--- a/dist/ournotes-player.story.js
++++ b/dist/ournotes-player.story.js
+@@ -2628,6 +2628,18 @@
+       return UIImage.simple(node, sprite, c, !!img.m_PreserveAspect);
+     }
+     if (img.m_Type === 1) return UIImage.sliced(node, img, sprite, c, canvasRefPPU);
++    if (img.m_Type === 3) { // Unity filled image, horizontal and vertical only
++      const axis = img.m_FillMethod ?? 0; // 0 = horizontal, 1 = vertical
++      if (axis !== 0 && axis !== 1) throw new UIError(node.path + ": filled image method " + axis + " not implemented");
++      const m = new UIMesh(), amount = Math.min(Math.max(img.m_FillAmount ?? 1, 0), 1);
++      if (amount < 0.001) return m;
++      const v = UIImage.drawingDimensions(node, sprite, !!img.m_PreserveAspect), o = [...sprite.outer];
++      const size = (v[axis + 2] - v[axis]) * amount, uv = (o[axis + 2] - o[axis]) * amount;
++      if (img.m_FillOrigin === 1) { v[axis] = v[axis + 2] - size; o[axis] = o[axis + 2] - uv; }
++      else { v[axis + 2] = v[axis] + size; o[axis + 2] = o[axis] + uv; }
++      m.addQuad(v[0], v[1], v[2], v[3], c, o[0], o[1], o[2], o[3]);
++      return m;
++    }
+     throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
+   },
+   // GetDrawingDimensions + PreserveSpriteAspectRatio
