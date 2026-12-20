@@ -40,6 +40,7 @@ export default function Edit() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [showPicker, setShowPicker] = useState(false)
+  const [mobileSection, setMobileSection] = useState<"translation" | "tools" | null>(null)
   const [bandoriKind, setBandoriKind] = useState<"event" | "card">("event")
 
   // Save when leaving the page (back button, tab change, closing the tab).
@@ -118,6 +119,7 @@ export default function Edit() {
         subtitles: extras.subtitles.length ? extras.subtitles : undefined,
       }))
       setShowPicker(false)
+      setMobileSection("translation")
     } catch (e) {
       setError(String(e))
     } finally {
@@ -154,6 +156,7 @@ export default function Edit() {
       }))
       if (!g.hasReference) setError("Imported Japanese only: no matching English version was found.")
       setShowPicker(false)
+      setMobileSection("translation")
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -198,6 +201,7 @@ export default function Edit() {
       }))
       if (!g.hasReference) setError("Imported Japanese only: no matching English version was found.")
       setShowPicker(false)
+      setMobileSection("translation")
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -205,9 +209,34 @@ export default function Edit() {
     }
   }
 
+  const activeSection = mobileSection ?? (story.lines.length === 0 ? "tools" : "translation")
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
-      <aside className="space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+    <div className="min-w-0 space-y-3 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-6 lg:space-y-0">
+      <div className="grid grid-cols-2 gap-2 lg:hidden" aria-label="Editor sections">
+        <button
+          type="button"
+          className={`btn text-center ${activeSection === "translation" ? "btn-primary" : ""}`}
+          aria-pressed={activeSection === "translation"}
+          aria-controls="translation-lines"
+          onClick={() => setMobileSection("translation")}
+        >
+          Translation
+        </button>
+        <button
+          type="button"
+          className={`btn text-center ${activeSection === "tools" ? "btn-primary" : ""}`}
+          aria-pressed={activeSection === "tools"}
+          aria-controls="story-tools"
+          onClick={() => setMobileSection("tools")}
+        >
+          Import & tools
+        </button>
+      </div>
+      <aside
+        id="story-tools"
+        className={`${activeSection === "tools" ? "" : "hidden"} min-w-0 space-y-3 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto lg:pr-1`}
+      >
         <div className="card space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Import</h2>
@@ -260,7 +289,7 @@ export default function Edit() {
                   {en && <span className="block truncate opacity-70">{en}</span>}
                 </span>
                 <input
-                  className="input !p-1.5 text-sm"
+                  className="input !p-1.5 text-base sm:text-sm"
                   value={story.names[sp] ?? ""}
                   placeholder={en || sp}
                   onChange={(e) => patch((s) => ({ ...s, names: { ...s.names, [sp]: e.target.value } }))}
@@ -271,18 +300,26 @@ export default function Edit() {
         </div>
       </aside>
 
-      <section className="space-y-3">
+      <section
+        id="translation-lines"
+        className={`${activeSection === "translation" ? "" : "hidden"} min-w-0 space-y-3 lg:block`}
+      >
+        {story.lines.length === 0 && (
+          <p className="text-sm text-neutral-400">
+            No lines yet. Open Import & tools to choose a game story.
+          </p>
+        )}
         {story.lines.map((line, i) => {
           const isDone = !!line.translated.trim()
           return (
             <div key={line.id} className={`card space-y-2 ${isDone ? "card-done" : ""}`}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm opacity-70">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-sm opacity-70">
                   #{i + 1}
                   {imported && line.speaker ? ` · ${story.names[line.speaker] || line.speaker}` : ""}
                 </span>
                 {!imported && (
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
                     <button className="btn" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
                     <button className="btn" onClick={() => move(i, 1)} disabled={i === total - 1}>↓</button>
                     <button className="btn" onClick={() => insertAt(i + 1)}>Insert below</button>
