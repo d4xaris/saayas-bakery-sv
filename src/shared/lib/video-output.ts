@@ -5,6 +5,7 @@ import {
 
 export const FPS = 30
 export const SAMPLE_RATE = 48_000
+export const VIDEO_HEIGHT = 1080
 const SAMPLES = SAMPLE_RATE / FPS
 
 /** Both players submit a picture and exactly one frame's worth of stereo PCM, independent of wall time. */

@@ -18,13 +18,13 @@ export type { Phase, Dialog, Telop, EngineOptions, Engine } from "./types"
 Live2DModel.registerTicker(PIXI.Ticker as any)
 
 // Export has its own stage, manual clock and sound sources, leaving the preview in place.
-export function createBandoriScene(opts: EngineOptions, makeSound?: SoundFactory) {
+export function createBandoriScene(opts: EngineOptions, makeSound?: SoundFactory, resolution = 1) {
   const manual = !!makeSound
   const { host, getStory, ui, isAuto } = opts
   const b = getStory().bandori!
   const token = { dead: false }
 
-  const app = new PIXI.Application({ width: W, height: H, backgroundColor: 0x000000, autoStart: !manual })
+  const app = new PIXI.Application({ width: W, height: H, resolution, backgroundColor: 0x000000, autoStart: !manual })
   const canvas = app.view as HTMLCanvasElement
   canvas.style.cssText = "width:100%;height:100%;display:block"
   host.appendChild(canvas)

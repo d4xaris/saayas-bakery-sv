@@ -1,5 +1,5 @@
 import type { Story } from "@/editor/lib/types"
-import { FPS, SAMPLE_RATE, type VideoOutput } from "@/shared/lib/video-output"
+import { FPS, SAMPLE_RATE, VIDEO_HEIGHT, type VideoOutput } from "@/shared/lib/video-output"
 import { audioBlobs, type SoundFactory } from "./audio"
 import { drawOverlay } from "./drawOverlay"
 import { createBandoriScene } from "./engine"
@@ -11,11 +11,14 @@ import { H, W, type Dialog, type Telop } from "./types"
 export async function renderBandori(story: Story, output: VideoOutput, volume: number) {
   const { signal } = output
   signal.throwIfAborted()
+  const scale = VIDEO_HEIGHT / H
   const canvas = document.createElement("canvas")
-  canvas.width = W
-  canvas.height = H
+  canvas.width = Math.round(W * scale)
+  canvas.height = VIDEO_HEIGHT
   const screen = canvas.getContext("2d", { alpha: false })
   if (!screen) throw new Error("Could not create the export canvas.")
+  // Work in the game's logical 1280 × 720 coordinates while drawing into a 1080p canvas.
+  screen.scale(scale, scale)
   await output.start(canvas)
   signal.throwIfAborted()
 
@@ -67,7 +70,7 @@ export async function renderBandori(story: Story, output: VideoOutput, volume: n
       setInfo: output.progress,
       setLine() {}, setPhase() {},
     },
-  }, sound)
+  }, sound, scale)
 
   const abort = () => { ctx.token.dead = true }
   signal.addEventListener("abort", abort)
@@ -110,7 +113,7 @@ export async function renderBandori(story: Story, output: VideoOutput, volume: n
       } finally {
         UtSystem?.setUserTimeMSec(0)
       }
-      screen.drawImage(ctx.app.view as HTMLCanvasElement, 0, 0)
+      screen.drawImage(ctx.app.view as HTMLCanvasElement, 0, 0, W, H)
       drawOverlay(screen, dialog, ms - dialogStart, telop)
       for (const mix of playing) mix()
       await output.frame()

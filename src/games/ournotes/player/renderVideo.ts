@@ -1,5 +1,5 @@
 import { STORY_FRAME_RATE, StorySession, type StoryCommand, type StoryPlayer, type StorySessionOptions } from "ournotes-player/story"
-import { SAMPLE_RATE, type VideoOutput } from "@/shared/lib/video-output"
+import { SAMPLE_RATE, VIDEO_HEIGHT, type VideoOutput } from "@/shared/lib/video-output"
 
 function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked", signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -111,8 +111,9 @@ export async function renderOurNotes(player: StoryPlayer, output: VideoOutput, v
 
   const sound = offlineAudio(preview, output, volume)
   const canvas = document.createElement("canvas")
-  canvas.width = 1560
-  canvas.height = 720
+  // The Our Notes stage is 13:6; keep its full frame while exporting at 1080 pixels high.
+  canvas.width = VIDEO_HEIGHT * 13 / 6
+  canvas.height = VIDEO_HEIGHT
   const gl = canvas.getContext("webgl2", {
     alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true,
   })
