@@ -1,6 +1,6 @@
 import * as PIXI from "pixi.js"
 import { backgroundUrl } from "@/games/bandori/bestdori/live2d"
-import { bgmUrl, seUrl, voiceUrl } from "@/games/bandori/bestdori/playerAssets"
+import { bgmUrl, effectFrameUrl, seUrl, voiceUrl } from "@/games/bandori/bestdori/playerAssets"
 import type { Scenario } from "@/games/bandori/bestdori/timeline"
 import { audioBlobs } from "./audio"
 import { pool } from "./helpers"
@@ -43,7 +43,7 @@ const collectAnimations = (scenario: Scenario) => {
 }
 
 /** Every sound file the story uses. */
-const collectAudioUrls = (ctx: Ctx, scenario: Scenario) => {
+export const collectAudioUrls = (ctx: Ctx, scenario: Scenario) => {
   const urls = new Set<string>()
   const add = (u?: string | null) => {
     if (u) urls.add(u)
@@ -65,18 +65,24 @@ const collectAudioUrls = (ctx: Ctx, scenario: Scenario) => {
   return [...urls]
 }
 
-/** Every background / still the story switches to. */
-const collectBackgrounds = (scenario: Scenario) => {
-  const out = new Map<string, [string, string]>()
+/** A texture loading during offline playback would change the length of the scene. */
+const collectTextures = (scenario: Scenario) => {
+  const out = new Set<string>()
+  const first = scenario.firstBackground
+  if (first) out.add(backgroundUrl(first.bundle, first.name))
   for (const s of scenario.steps) {
     if (s.kind !== "effect") continue
     const t = Number(s.ref.effectType)
-    if (t !== 7 && t !== 11 && t !== 17) continue
     const bundle = String(s.ref.stringVal ?? "")
     const name = String(s.ref.stringValSub ?? "")
-    if (bundle && name) out.set(`${bundle}/${name}`, [bundle, name])
+    if (t === 15) {
+      const url = effectFrameUrl(name)
+      if (url) out.add(url)
+    } else if ((t === 7 || t === 11 || t === 17) && bundle && name) {
+      out.add(backgroundUrl(bundle, name))
+    }
   }
-  return [...out.values()]
+  return out
 }
 
 /**
@@ -162,12 +168,12 @@ export async function preloadAll(ctx: Ctx, scenario: Scenario) {
       }
     })
   }
-  for (const [bundle, name] of collectBackgrounds(scenario)) {
+  for (const url of collectTextures(scenario)) {
     jobs.push(async () => {
       try {
-        await PIXI.Texture.fromURL(backgroundUrl(bundle, name))
+        await PIXI.Texture.fromURL(url)
       } catch {
-        failedFiles.push(`${bundle}/${name}`)
+        failedFiles.push(url)
       }
     })
   }

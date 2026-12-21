@@ -6,6 +6,7 @@ It supports **Our Notes** and **Girls Band Party** (events and card stories): im
 - Stories are stored **in your browser** (IndexedDB), not on a server.
 - **Export JSON** (Home and Save pages) makes a backup or hands a story to someone else. Import it on Home.
 - **Export DOCX / TXT** produces a document ready to send.
+- **Export video** in Preview or View renders the whole story with dialogue and audio.
 
 > If you clear your browser data, your stories are gone. Export JSON regularly.
 
@@ -42,34 +43,34 @@ bun --version
 
 ## First run
 
+If you downloaded the project as a ZIP, extract it and open a terminal in the folder containing `package.json`. Otherwise, clone the repository.
+
 ```
-git clone -b story-editor https://github.com/d4xaris/saayas-bakery-sv.git
+git clone https://github.com/d4xaris/saayas-bakery-sv.git
 cd saayas-bakery-sv
+```
+
+Install dependencies and start the editor. The development settings are included.
+
+```
 bun install
-```
-
-Create your settings file by copying the example:
-
-```powershell
-# Windows
-copy .env.example .env
-```
-
-```bash
-# macOS
-cp .env.example .env
-```
-
-Start the editor:
-
-```
 bun run dev
 ```
 
 Open the address shown in the terminal (usually `http://localhost:5173`) in Chrome. Keep the terminal open while you work; stop with `Ctrl + C`.
 
 **Next time:** `cd saayas-bakery-sv`, then `bun run dev`.
-**Update:** `git pull`, `bun install`, `bun run dev`. Restart `bun run dev` if `.env.example` changed.
+**Update from Git** with `git pull`, `bun install`, then `bun run dev`.
+
+## Export a video
+
+1. Open **Preview** or **View** in desktop Chrome on localhost or HTTPS. Wait for the player to load.
+2. Set the volume. Muting the player also mutes the exported file.
+3. Select **Export video** and keep the page open until the download starts. **Cancel export** discards the unfinished file.
+
+The export starts at the beginning and advances automatically in a separate player. You can leave the preview paused. Rendering runs locally at 30 frames per second of story time and can finish faster or slower than playback. No screen sharing or external encoder is required.
+
+The browser uses MP4 (H.264 and AAC) when available and falls back to WebM (VP9 and Opus). Girls Band Party exports at 1280 × 720 and Our Notes at 1560 × 720. The browser holds the encoded file in memory until download. Stories requiring an interactive choice cannot be exported automatically.
 
 ## Troubleshooting
 

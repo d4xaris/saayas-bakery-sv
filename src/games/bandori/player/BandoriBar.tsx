@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react"
+import type { Story } from "@/editor/lib/types"
+import VideoExport from "@/shared/components/VideoExport"
 
 const KEY = "editor:volume"
 
@@ -17,6 +19,8 @@ function loadVolume(): { level: number; muted: boolean } {
 
 /** The same bar as SimpleBar (Our Notes), driven by the Girls Band Party engine. */
 export default function BandoriBar({
+  story,
+  canExport,
   started,
   paused,
   ended,
@@ -29,6 +33,8 @@ export default function BandoriBar({
   onVolume,
   onFullscreen,
 }: {
+  story: Story
+  canExport: boolean
   started: boolean
   paused: boolean
   ended: boolean
@@ -91,6 +97,14 @@ export default function BandoriBar({
       </div>
 
       <span className="flex-1" />
+      <VideoExport
+        title={story.title}
+        disabled={!canExport}
+        renderVideo={async (output) => {
+          const { renderBandori } = await import("./renderVideo")
+          await renderBandori(story, output, shown)
+        }}
+      />
       {lineCount > 0 && (
         <span className="font-mono text-xs opacity-60">
           {Math.max(0, line) + 1} / {lineCount}

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState } from "react"
 import type { StoryPlayer } from "ournotes-player/story"
+import VideoExport from "@/shared/components/VideoExport"
 
 type Category = Parameters<StoryPlayer["setVolume"]>[0]
 const CATEGORIES = ["Bgm", "Se", "Voice", "Movie"] as Category[]
@@ -20,9 +21,11 @@ function loadVolume(): { level: number; muted: boolean } {
 
 export default function SimpleBar({
   player,
+  title,
   onFullscreen,
 }: {
   player: StoryPlayer
+  title: string
   onFullscreen: (() => void) | null
 }) {
   const [auto, setAuto] = useState(true)
@@ -128,6 +131,13 @@ export default function SimpleBar({
       </div>
 
       <span className="flex-1" />
+      <VideoExport
+        title={title}
+        renderVideo={async (output) => {
+          const { renderOurNotes } = await import("./renderVideo")
+          await renderOurNotes(player, output, shown)
+        }}
+      />
       {player.lineCount > 0 && (
         <span className="font-mono text-xs opacity-60">
           {Math.max(0, player.line) + 1} / {player.lineCount}

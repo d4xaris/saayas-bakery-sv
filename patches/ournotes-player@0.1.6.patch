@@ -632,3 +632,193 @@ diff --git a/dist/ournotes-player.story.js b/dist/ournotes-player.story.js
      throw new UIError(`${node.path}: image type ${img.m_Type} not implemented`);
    },
    // GetDrawingDimensions + PreserveSpriteAspectRatio
+diff --git a/src/live2d/character.js b/src/live2d/character.js
+--- a/src/live2d/character.js
++++ b/src/live2d/character.js
+@@ -212,16 +212,12 @@
+     const dyn = this.model.dyn || { flags: new Uint8Array(n), opacity: new Float32Array(n),
+-                                    renderOrder: new Int32Array(n), pos: new Array(n).fill(null),
++                                    renderOrder: new Int32Array(n),
+                                     screen: new Array(n).fill(null) };
++    dyn.flags.set(d.dynamicFlags);
++    dyn.opacity.set(d.opacities);
++    dyn.renderOrder.set(d.renderOrders);
++    const blend = CUBISM.VERTEX_POSITIONS_DID_CHANGE | CUBISM.BLEND_COLOR_DID_CHANGE;
+     for (let i = 0; i < n; i++) {
+-      const fl = d.dynamicFlags[i];
+-      dyn.flags[i] = fl;
+-      dyn.opacity[i] = d.opacities[i];
+-      dyn.renderOrder[i] = d.renderOrders[i];
+-      if (fl & CUBISM.VERTEX_POSITIONS_DID_CHANGE) {
+-        dyn.pos[i] = d.vertexPositions[i].slice();            // a copy: the Core rewrites its own array
+-        if (fl & CUBISM.BLEND_COLOR_DID_CHANGE) {
+-          const s = d.screenColors;
+-          dyn.screen[i] = [s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3]];
+-        }
+-      }
++      if ((dyn.flags[i] & blend) !== blend) continue;
++      const s = d.screenColors;
++      dyn.screen[i] = [s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3]];
+     }
+@@ -289,3 +285,4 @@
+         color: { ...x.cr._color }, opacity: d.opacities[i], renderOrder: d.renderOrders[i],
+-        meshes: [{ pos, color: null, bounds: null }, { pos: Float32Array.from(pos), color: null, bounds: null }],
++        meshes: [{ pos, revision: 0, color: null, bounds: null },
++                 { pos: Float32Array.from(pos), revision: 0, color: null, bounds: null }],
+         front: 0, thisSwap: {}, lastSwap: {}, enabled: visible, isMaskSource: false,
+@@ -323,7 +320,15 @@
+   _swap(r) {                            // CubismRenderer.SwapMeshes
+-    if (!r.enabled && !r.thisSwap.visible && !r.isMaskSource) { r.lastSwap = { ...r.thisSwap }; return; }
+-    const back = r.front;
++    const last = r.lastSwap, next = r.thisSwap;
++    if (!r.enabled && !next.visible && !r.isMaskSource) {
++      last.visible = next.visible;
++      last.invisible = next.invisible;
++      last.newRenderOrder = next.newRenderOrder;
++      return;
++    }
++    const back = r.meshes[r.front], c = r.color, old = back.color;
+     r.front = r.front === 0 ? 1 : 0;
+-    r.meshes[back].color = this._vertexColor(r);
+-    r.lastSwap = r.thisSwap; r.thisSwap = {};
++    if (old[0] !== c.r || old[1] !== c.g || old[2] !== c.b || old[3] !== F(c.a * r.opacity))
++      back.color = this._vertexColor(r);
++    last.visible = last.invisible = last.newRenderOrder = false;
++    r.lastSwap = next; r.thisSwap = last;
+   }
+@@ -354,4 +359,7 @@
+           const m = r.meshes[r.front];
+-          m.pos = dyn.pos[i];
+-          m.bounds = Live2DCharacter.bounds(m.pos);
++          // Only core.update() rewrites the positions. Until the next _execute(), the Core holds
++          // this snapshot. Copy straight to the reusable mesh, using the current WASM heap views.
++          m.pos.set(this.core.drawables.vertexPositions[i]);
++          m.revision++;
++          if (r.isMaskSource) m.bounds = Live2DCharacter.bounds(m.pos);
+         }
+@@ -911,2 +919,5 @@
+     if (Math.abs(F(o - this.rc.opacity)) >= 1.4e-45) this.renderOpacity = this.rc.opacity = o > 1 ? 1 : (o >= 0 ? o : 0);
++    const lights = this.lightingEnabled ? (this.disableLightingForMultiply ? 2 : 1) : 0;
++    if (lights === this.rc.lights) return;
++    this.rc.lights = lights;
+     for (const r of this.renderers) {
+diff --git a/src/live2d/drawing.js b/src/live2d/drawing.js
+--- a/src/live2d/drawing.js
++++ b/src/live2d/drawing.js
+@@ -1,2 +1,2 @@
+-import { applyState } from "../engine/glsl.js";
++import { applyState, UnityProgram } from "../engine/glsl.js";
+ import { GLTarget, GLTex } from "../engine/texture.js";
+@@ -57,2 +57,11 @@
+                  idx: gl.createBuffer() };
++    // Only these properties and the prefab materials differ between parts. Every other
++    // input comes from the same character, camera or per-object sheet in a batch.
++    this.varying = new Set(["_MainTex", "cubism_MultiplyColor", "cubism_ScreenColor", "_LightingEnabled",
++                            "cubism_MaskTexture", "cubism_MaskTile", "cubism_MaskTransform"]);
++    for (const r of character.renderers) {
++      for (const name of Object.keys(r.material.floats ?? {})) this.varying.add(name);
++      for (const name of Object.keys(r.material.colors ?? {})) this.varying.add(name);
++    }
++    this.bindings = new Map();
+     this.vaos = new Map();                   // program -> the vertex array of its inputs (_vao)
+@@ -97,3 +106,6 @@
+       const s = this.slots[r.index], m = r.meshes[r.front];
+-      if (s.pos !== m.pos) { P.set(m.pos, s.base * 2); s.pos = m.pos; pos = true; }
++      // Two mesh swaps between draws can bring back the same position array with new data.
++      if (s.pos !== m.pos || s.revision !== m.revision) {
++        P.set(m.pos, s.base * 2); s.pos = m.pos; s.revision = m.revision; pos = true;
++      }
+       const c = m.color, k = s.base * 4, f = Math.fround;    // Mesh.colors: the renderer's colour on every vertex
+@@ -140,5 +152,5 @@
+   // context holds what that draw set; the program, pass state and vertex array it had are not set again.
+-  _drawSlot(prog, sheets, state, r, mask, cont) {
++  _drawSlot(prog, sheets, state, r, mask, cont, batch) {
+     const gl = this.gl, s = this.slots[r.index], vao = this._vao(prog, mask), last = this.last;
+-    prog.apply(sheets, cont && last.prog === prog);
++    prog.apply(sheets, cont && last.prog === prog, batch);
+     if (!(cont && last.state === state)) applyState(gl, state);
+@@ -224,2 +236,4 @@
+-  _draw(r, frame, extraKeywords) {
++  // Prefab materials and their shader keywords are fixed for a model. A change of quality
++  // can select a different program. Compute its variable uniforms once per character.
++  _lit(r, extraKeywords) {
+     const mat = r.material;
+@@ -227,5 +241,26 @@
+     const prog = this.lib.program(LIT_SHADER, 0, kw);
+-    const sheets = [this._mpb(r), mat.floats, mat.colors, frame.perObject(r.transform), frame.globals];
+-    this._drawSlot(prog, sheets, this.lib.state(LIT_SHADER, 0, mat.floats), r, false,
+-                   !!frame.prev && frame.prev.drawing === this);
++    if (!this.bindings.has(prog)) {
++      const varies = (u) => this.varying.has(UnityProgram.prop(u));
++      this.bindings.set(prog, { uniforms: prog.uniforms.filter(varies),
++                                blocks: new Set(prog.blocks.filter((b) => b.members.some(varies))) });
++    }
++    return { prog, state: this.lib.state(LIT_SHADER, 0, mat.floats), bindings: this.bindings.get(prog) };
++  }
++
++  _draw(r, frame, extraKeywords) {
++    const slot = this.slots[r.index], key = extraKeywords.join(" ");
++    if (!slot.lit || slot.key !== key) {
++      slot.lit = this._lit(r, extraKeywords);
++      slot.key = key;
++    }
++    const { prog, state, bindings } = slot.lit;
++    const obj = frame.perObject(r.transform);
++    // A fresh token is essential even when a later frame returns to the same matrix.
++    if (bindings.object !== obj || bindings.globals !== frame.globals) {
++      bindings.object = obj;
++      bindings.globals = frame.globals;
++      bindings.batch = { uniforms: bindings.uniforms, blocks: bindings.blocks };
++    }
++    const sheets = [this._mpb(r), r.material.floats, r.material.colors, obj, frame.globals];
++    this._drawSlot(prog, sheets, state, r, false, !!frame.prev && frame.prev.drawing === this, bindings.batch);
+   }
+diff --git a/src/engine/glsl.js b/src/engine/glsl.js
+--- a/src/engine/glsl.js
++++ b/src/engine/glsl.js
+@@ -180,6 +180,10 @@
+   // textures that differ from the ones bound then are bound.
+-  apply(sheets, cont = false) {
++  // A batch identifies one immutable set of shared inputs. A different batch (or a
++  // normal apply) invalidates reuse. Textures and block bindings are still context state.
++  apply(sheets, cont = false, batch = null) {
++    const reuse = batch && this.batch === batch;
++    this.batch = batch;
+     const gl = this.gl;
+     if (!cont) gl.useProgram(this.program);
+-    for (const u of this.uniforms) {
++    for (const u of reuse ? batch.uniforms : this.uniforms) {
+       const f = UnityProgram.floats(UnityProgram.lookup(sheets, UnityProgram.prop(u), this.label), 4);
+@@ -201,2 +205,6 @@
+     for (const b of this.blocks) {
++      if (reuse && !batch.blocks.has(b)) {
++        if (!cont) gl.bindBufferBase(gl.UNIFORM_BUFFER, b.binding, b.buffer);
++        continue;
++      }
+       for (const m of b.members) {
+diff --git a/src/story/renderer.js b/src/story/renderer.js
+--- a/src/story/renderer.js
++++ b/src/story/renderer.js
+@@ -244,4 +244,3 @@
+   // ENGINE: world-to-object of a zero-scale transform is native; zeros are passed (the draw covers no pixel).
+-  _perObject(transform, layer) {
+-    const M = this._world(transform);
++  _perObject(transform, layer, M = this._world(transform)) {
+     let count = 0;
+@@ -454,3 +453,15 @@
+     const frame = { globals, perObject: (t, layer) => this._perObject(t, layer) };
+-    const liveFrame = { globals, perObject: (t) => this._perObject(t, 6) };
++    // Adjacent parts of a character often have identical world matrices. Layer 6, camera and
++    // lights are fixed for this pass. Share the immutable per-object sheet only for an exact match.
++    let previous;
++    const liveFrame = { globals, perObject: (t) => {
++      const M = this._world(t);
++      if (previous) {
++        const last = previous.unity_ObjectToWorld;
++        let i = 0;
++        while (i < 16 && Object.is(M[i], last[i])) i++;
++        if (i === 16) return previous;
++      }
++      return previous = this._perObject(t, 6, M);
++    } };
+     const fr = this.scene.fieldRenderer;

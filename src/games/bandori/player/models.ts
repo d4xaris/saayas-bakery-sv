@@ -5,8 +5,9 @@ import { applyFade, stageX } from "./helpers"
 import { H, type Ctx } from "./types"
 
 /** Loads one costume's Live2D model and hooks it up the way Bestdori's viewer drives it. */
-export async function setupModel(ctx: Ctx, costume: string) {
-  const m: any = await Live2DModel.from((await buildModelSettings(costume)) as any, { autoInteract: false })
+export async function setupModel(ctx: Ctx, costume: string, manual = false) {
+  const m: any = await Live2DModel.from((await buildModelSettings(costume)) as any, { autoInteract: false, autoUpdate: !manual })
+  if (manual) m.elapsedTime = 0
   if (ctx.token.dead) {
     m.destroy()
     return

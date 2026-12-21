@@ -106,7 +106,7 @@ export default function BandoriPlayer({ story }: { story: Story }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const el = ev.target as HTMLElement | null
-      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+      if (el && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(el.tagName)) return
       if (ev.key === " " || ev.key === "Enter") {
         ev.preventDefault()
         advanceRef.current()
@@ -215,6 +215,8 @@ export default function BandoriPlayer({ story }: { story: Story }) {
       </div>
 
       <BandoriBar
+        story={story}
+        canExport={phase === "ready" || started}
         started={started}
         paused={paused}
         ended={ended}

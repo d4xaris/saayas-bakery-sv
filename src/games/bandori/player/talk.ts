@@ -13,10 +13,7 @@ export const doSound = async (ctx: Ctx, step: Step) => {
   const e = step.ref
   if (e.bgm) audio.playBgm(bgmUrl(String(e.bgm)))
   if (e.se && e.seBundleName) {
-    const a = new Audio(audio.src(seUrl(String(e.seBundleName), String(e.se))))
-    audio.setVol(a, Math.min(1, audio.volumes.Se * (Number(e.volume) || 1)))
-    audio.sfx.push(a)
-    void a.play().catch(() => {})
+    audio.playSe(seUrl(String(e.seBundleName), String(e.se)), Number(e.volume) || 1)
   }
 }
 
@@ -49,23 +46,13 @@ export const doTalk = async (ctx: Ctx, step: Step) => {
     else run()
   }
 
-  // Voices: plain Audio; the mouth follows the playback time (see the model hook).
+  // The model hook follows each voice's playback time.
   const voiceDone: Promise<void>[] = []
   for (const v of t.voices ?? []) {
     const url = voiceUrl(b.scenarioId, String(v.voiceId ?? ""), b.card?.resourceSetName)
     if (!url) continue
-    const a = new Audio(audio.src(url))
-    audio.setVol(a, Math.min(1, audio.volumes.Voice * (Number(v.volume) || 1)))
-    audio.voices.push(a)
     const mod = modelOf(ctx, Number(v.characterId))
-    if (mod) audio.mouth.set(mod, a)
-    voiceDone.push(
-      new Promise<void>((resolve) => {
-        a.addEventListener("ended", () => resolve())
-        a.addEventListener("error", () => resolve())
-        a.play().catch(() => resolve())
-      }),
-    )
+    voiceDone.push(audio.playVoice(url, Number(v.volume) || 1, mod))
   }
 
   // Wait for a click, or in auto mode: typing and voice finished + AUTO_AFTER_TEXT_MS.

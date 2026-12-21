@@ -9,20 +9,23 @@ export interface Clock {
   /** Per-frame callbacks; return true when finished. */
   addFrame(f: () => boolean): void
   removeFrame(f: () => boolean): void
-  pump(): void
+  pump(timeMs?: number): void
 }
 
-export function createClock(token: { dead: boolean }): Clock {
+export function createClock(token: { dead: boolean }, manual = false): Clock {
   let clock = 0
   let paused = false
   let last = performance.now()
   const waiters: { at: number; fn: () => void }[] = []
   const frames = new Set<() => boolean>()
 
-  const pump = () => {
-    const now = performance.now()
-    if (!paused) clock += Math.min(100, now - last)
-    last = now
+  const pump = (timeMs?: number) => {
+    if (manual) clock = timeMs ?? clock
+    else {
+      const now = performance.now()
+      if (!paused) clock += Math.min(100, now - last)
+      last = now
+    }
     for (const f of [...frames]) if (f()) frames.delete(f)
     const due = waiters.filter((w) => token.dead || w.at <= clock)
     if (due.length) {
@@ -36,7 +39,7 @@ export function createClock(token: { dead: boolean }): Clock {
     pump()
     requestAnimationFrame(loop)
   }
-  requestAnimationFrame(loop)
+  if (!manual) requestAnimationFrame(loop)
 
   const sleep = (sec: number) =>
     new Promise<void>((resolve) => {

@@ -15,7 +15,6 @@ import { formatMegabytes, type StoryLanguage } from "@/games/ournotes/lib/player
 import { loadStoryVolumes, storyPlayerVolumes } from "@/shared/lib/player-settings";
 import StoryControls from "@/games/ournotes/player/StoryControls";
 import SimpleBar from "@/games/ournotes/player/SimpleBar";
-import RecordStoryMp4 from "@/games/ournotes/player/RecordStoryMp4";
 
 type StageStatus =
   | { kind: "booting" }
@@ -44,8 +43,6 @@ interface StoryStageProps {
   fixedAspect?: boolean;
   /** Replaces the overlay controls with a small bar under the video. */
   simpleBar?: boolean;
-  /** Offer direct canvas and sound recording on desktop. */
-  recordMp4?: boolean;
 }
 
 /**
@@ -63,7 +60,6 @@ export default function StoryStage({
   fetchOverride,
   fixedAspect = false,
   simpleBar = false,
-  recordMp4 = false,
 }: StoryStageProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -232,10 +228,7 @@ export default function StoryStage({
       </div>
 
       {simpleBar && player && status.kind === "ready" && (
-        <SimpleBar player={player} onFullscreen={canFullscreen ? toggleFullscreen : null} />
-      )}
-      {recordMp4 && player && status.kind === "ready" && (
-        <RecordStoryMp4 player={player} title={title} />
+        <SimpleBar player={player} title={title} onFullscreen={canFullscreen ? toggleFullscreen : null} />
       )}
     </div>
   );

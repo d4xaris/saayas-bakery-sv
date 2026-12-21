@@ -1,0 +1,153 @@
+import { STORY_FRAME_RATE, StorySession, type StoryCommand, type StoryPlayer, type StorySessionOptions } from "ournotes-player/story"
+import { SAMPLE_RATE, type VideoOutput } from "@/shared/lib/video-output"
+
+function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked", signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const listeners = new AbortController()
+    const options = { signal: listeners.signal }
+    const timer = setTimeout(failed, 15_000)
+    function finish() {
+      clearTimeout(timer)
+      listeners.abort()
+    }
+    function failed() {
+      finish()
+      reject(new Error("Could not decode a video in this story."))
+    }
+    video.addEventListener(event, () => { finish(); resolve() }, options)
+    video.addEventListener("error", failed, options)
+    signal.addEventListener("abort", failed, options)
+    if (video.error || signal.aborted) failed()
+  })
+}
+
+// The library prepares Movie and Clip elements in script order. Its hold mode
+// advances their timeline by game time, leaving us to seek the picture before drawing.
+function embeddedVideo(output: VideoOutput, volume: number) {
+  const queue = new Set<HTMLVideoElement>()
+  const tracks = new WeakMap<HTMLVideoElement, AudioBuffer>()
+  return {
+    connect(video: HTMLVideoElement) {
+      queue.add(video)
+      return { disconnect: () => queue.delete(video) }
+    },
+    async sync(session: StorySession) {
+      const pos = session.video
+      if (!pos || pos.time >= pos.duration) return
+      const video = queue.values().next().value
+      if (!video) throw new Error("The video in this story did not load.")
+      if (video.readyState < 2) await waitFor(video, "loadeddata", output.signal)
+      if (video.currentTime !== pos.time) {
+        video.currentTime = pos.time
+        await waitFor(video, "seeked", output.signal)
+      }
+      if (!volume) return
+      if (!tracks.has(video)) {
+        const { episode, story, assets } = session.ctx
+        const row = episode.commands.find((c: StoryCommand) => c.i === pos.row)
+        const rec = assets.json(story.videos).videos[row.VideoID]
+        if (!rec.master._hasAudio) return
+        const decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE)
+        tracks.set(video, await decoder.decodeAudioData(assets.arrayBuffer(rec.file)))
+      }
+      output.mix(tracks.get(video)!, pos.time, volume)
+    },
+  }
+}
+
+// ournotes-player 0.1.6 exposes a sound manager factory but not the manager class.
+// Reuse its cue logic and the preview's decoded buffers. Only this session's gain
+// changes and sources advance, on the same clock as the animation and lip sync.
+function offlineAudio(preview: StorySession, output: VideoOutput, volume: number) {
+  const source = preview.ctx.audio
+  let mix = () => {}
+  const movies = embeddedVideo(output, volume)
+  if (!source.buffers && source.sounds) throw new Error("Reload the preview with Web Audio enabled to export sound.")
+
+  const audio: StorySessionOptions["audio"] = (resolve, loop, { assets }) => {
+    const context = {
+      get currentTime() { return loop.frameCount / STORY_FRAME_RATE },
+      state: "running",
+      // The manager schedules gains at the current time. Apply them immediately
+      // instead of waiting for the browser's audio thread to update AudioParam.
+      createGain: () => ({
+        gain: { value: 1, setValueAtTime(value: number) { this.value = value } },
+        connect() {},
+      }),
+      createBufferSource: () => ({
+        loop: false, loopStart: 0, loopEnd: 0,
+        connect: (gain: unknown) => gain,
+        start() {},
+        stop() {},
+      }),
+    }
+    const manager = new source.constructor(resolve, loop, { assets, context, sounds: false })
+    manager.connectMedia = movies.connect
+    if (!source.buffers) return manager
+    manager.buffers = new Map(source.buffers)
+    manager.setFastForward(true)
+    mix = () => {
+      for (const cue of manager.playing.values()) {
+        const elapsed = context.currentTime - cue.startCtx
+        const gain = cue.gain.gain.value * manager.buses[cue.category].gain.value * volume
+        const region = cue.src.loop ? { start: cue.src.loopStart, end: cue.src.loopEnd } : undefined
+        output.mix(cue.playBuf, cue.bufStart + elapsed, gain, region)
+      }
+    }
+    return manager
+  }
+  return { audio, mix: () => mix(), movies }
+}
+
+export async function renderOurNotes(player: StoryPlayer, output: VideoOutput, volume: number): Promise<void> {
+  output.signal.throwIfAborted()
+  const preview = player.session
+  if (!preview) throw new Error("Wait for the preview to load before exporting.")
+  const { commands } = StorySession.requirements(preview.assets)
+  const hasMovies = commands.includes("Movie") || commands.includes("Clip")
+  if (commands.includes("ChoiceShow")) {
+    throw new Error("This story requires an interactive choice and cannot be exported automatically.")
+  }
+
+  const sound = offlineAudio(preview, output, volume)
+  const canvas = document.createElement("canvas")
+  canvas.width = 1560
+  canvas.height = 720
+  const gl = canvas.getContext("webgl2", {
+    alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true,
+  })
+  if (!gl) throw new Error("Enable WebGL 2 to export this story.")
+
+  let session: Awaited<ReturnType<typeof StorySession.create>> | undefined
+  try {
+    session = await StorySession.create(gl, preview.assets, {
+      lang: preview.lang, seed: preview.seed, auto: true, audio: sound.audio,
+    })
+    output.signal.throwIfAborted()
+    if ("hostKind" in session && !session.isAuto) {
+      // Overlay sessions ignore setAuto(). Use the same auto mode as the
+      // library's after-live host, including its voice and text wait times.
+      const overlay = session as typeof session & { player: { advanceMode: number } }
+      overlay.player.advanceMode = 1
+    }
+    if (!session.isAuto) throw new Error("Autoplay is unavailable for this story.")
+    if (hasMovies && "setPaused" in session) session.setPaused(true)
+    await output.start(canvas)
+    session.play()
+    while (!session.ended) {
+      output.signal.throwIfAborted()
+      await session.step({ draw: !hasMovies })
+      if (hasMovies && "video" in session) {
+        await sound.movies.sync(session)
+        session.render()
+      }
+      if (gl.isContextLost()) throw new Error("WebGL context lost. Reload the preview and try again.")
+      sound.mix()
+      await output.frame()
+    }
+    if (session.endReason !== 0) throw new Error("The story stopped before the end. Check it in Preview.")
+  } finally {
+    await session?.dispose()
+    gl.getExtension("WEBGL_lose_context")?.loseContext()
+  }
+}
