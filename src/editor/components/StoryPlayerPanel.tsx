@@ -6,12 +6,12 @@ import type { Story } from "@/editor/lib/types"
 import StoryStage from "@/games/ournotes/player/StoryStage"
 import BandoriPlayer from "@/games/bandori/player/BandoriPlayer"
 
-export default function StoryPlayerPanel({ story, runKey = 0 }: { story: Story; runKey?: number }) {
+export default function StoryPlayerPanel({ story, runKey = 0, recordMp4 = false }: { story: Story; runKey?: number; recordMp4?: boolean }) {
   if (story.bandori) return <BandoriPlayer key={runKey} story={story} />
-  return <OurNotesPanel story={story} runKey={runKey} />
+  return <OurNotesPanel story={story} runKey={runKey} recordMp4={recordMp4} />
 }
 
-function OurNotesPanel({ story, runKey }: { story: Story; runKey: number }) {
+function OurNotesPanel({ story, runKey, recordMp4 }: { story: Story; runKey: number; recordMp4: boolean }) {
   const storyRef = useRef<Story | null>(null)
   storyRef.current = story
 
@@ -44,6 +44,7 @@ function OurNotesPanel({ story, runKey }: { story: Story; runKey: number }) {
       onNextEpisode={() => {}}
       fetchOverride={patchedFetch}
       simpleBar
+      recordMp4={recordMp4}
     />
   )
 }
