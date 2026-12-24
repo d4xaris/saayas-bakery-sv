@@ -68,7 +68,7 @@ Open the address shown in the terminal (usually `http://localhost:5173`) in Chro
 2. Set the volume. Muting the player also mutes the exported file.
 3. Select **Export video** and keep the page open until the download starts. **Cancel export** discards the unfinished file.
 
-The export starts at the beginning and advances automatically in a separate player. You can leave the preview paused. Rendering runs locally at 30 frames per second of story time and can finish faster or slower than playback. No screen sharing or external encoder is required.
+The export starts at the beginning and advances automatically in a separate player. You can leave the preview paused. Rendering runs locally into a 60 fps file and can finish faster or slower than playback. Girls Band Party renders 60 distinct frames per second; Our Notes advances at its native 30 fps and repeats each picture once while audio stays in sync. No screen sharing or external encoder is required.
 
 The browser uses MP4 (H.264 and AAC) when available and falls back to WebM (VP9 and Opus). Girls Band Party exports at 1920 × 1080 and Our Notes at 2340 × 1080 (its original 13:6 aspect ratio). The browser holds the encoded file in memory until download. Stories requiring an interactive choice cannot be exported automatically.
 

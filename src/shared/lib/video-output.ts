@@ -3,7 +3,7 @@ import {
   canEncodeAudio, canEncodeVideo,
 } from "mediabunny"
 
-export const FPS = 30
+export const FPS = 60
 export const SAMPLE_RATE = 48_000
 export const VIDEO_HEIGHT = 1080
 const SAMPLES = SAMPLE_RATE / FPS

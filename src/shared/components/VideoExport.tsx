@@ -46,7 +46,7 @@ export default function VideoExport({ title, disabled, renderVideo }: Props) {
         <button type="button" className="btn btn-danger" onClick={() => job.current?.abort()}>Cancel export</button>
       ) : (
         <button type="button" className="btn" disabled={disabled} onClick={start}
-          title="Render the full story from the beginning at 30 fps with the current volume">
+          title="Render the full story from the beginning at 60 fps with the current volume">
           Export video
         </button>
       )}

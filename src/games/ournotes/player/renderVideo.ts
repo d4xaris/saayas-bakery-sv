@@ -1,5 +1,5 @@
 import { STORY_FRAME_RATE, StorySession, type StoryCommand, type StoryPlayer, type StorySessionOptions } from "ournotes-player/story"
-import { SAMPLE_RATE, VIDEO_HEIGHT, type VideoOutput } from "@/shared/lib/video-output"
+import { FPS, SAMPLE_RATE, VIDEO_HEIGHT, type VideoOutput } from "@/shared/lib/video-output"
 
 function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked", signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
@@ -50,7 +50,12 @@ function embeddedVideo(output: VideoOutput, volume: number) {
         const decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE)
         tracks.set(video, await decoder.decodeAudioData(assets.arrayBuffer(rec.file)))
       }
-      output.mix(tracks.get(video)!, pos.time, volume)
+    },
+    mix(session: StorySession, offset: number) {
+      const video = queue.values().next().value
+      const track = video && tracks.get(video)
+      const pos = session.video
+      if (track && pos && pos.time < pos.duration) output.mix(track, pos.time + offset, volume)
     },
   }
 }
@@ -60,7 +65,7 @@ function embeddedVideo(output: VideoOutput, volume: number) {
 // changes and sources advance, on the same clock as the animation and lip sync.
 function offlineAudio(preview: StorySession, output: VideoOutput, volume: number) {
   const source = preview.ctx.audio
-  let mix = () => {}
+  let mix: (offset: number) => void = () => {}
   const movies = embeddedVideo(output, volume)
   if (!source.buffers && source.sounds) throw new Error("Reload the preview with Web Audio enabled to export sound.")
 
@@ -86,9 +91,9 @@ function offlineAudio(preview: StorySession, output: VideoOutput, volume: number
     if (!source.buffers) return manager
     manager.buffers = new Map(source.buffers)
     manager.setFastForward(true)
-    mix = () => {
+    mix = (offset = 0) => {
       for (const cue of manager.playing.values()) {
-        const elapsed = context.currentTime - cue.startCtx
+        const elapsed = context.currentTime - cue.startCtx + offset
         const gain = cue.gain.gain.value * manager.buses[cue.category].gain.value * volume
         const region = cue.src.loop ? { start: cue.src.loopStart, end: cue.src.loopEnd } : undefined
         output.mix(cue.playBuf, cue.bufStart + elapsed, gain, region)
@@ -96,7 +101,7 @@ function offlineAudio(preview: StorySession, output: VideoOutput, volume: number
     }
     return manager
   }
-  return { audio, mix: () => mix(), movies }
+  return { audio, mix: (offset: number) => mix(offset), movies }
 }
 
 export async function renderOurNotes(player: StoryPlayer, output: VideoOutput, volume: number): Promise<void> {
@@ -143,8 +148,14 @@ export async function renderOurNotes(player: StoryPlayer, output: VideoOutput, v
         session.render()
       }
       if (gl.isContextLost()) throw new Error("WebGL context lost. Reload the preview and try again.")
-      sound.mix()
-      await output.frame()
+      // The game advances at 30 Hz. Encode two 60-fps frames per game step,
+      // with separately mixed audio for each half-frame; the visuals repeat.
+      for (let i = 0; i < FPS / STORY_FRAME_RATE; i++) {
+        const offset = i / FPS
+        sound.mix(offset)
+        if (hasMovies && "video" in session) sound.movies.mix(session, offset)
+        await output.frame()
+      }
     }
     if (session.endReason !== 0) throw new Error("The story stopped before the end. Check it in Preview.")
   } finally {
