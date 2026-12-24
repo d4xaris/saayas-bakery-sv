@@ -3,8 +3,8 @@ import data from "@/data/birthdays.json"
 export type GroupId = "ournotes" | "bandori"
 
 export const GROUPS: Record<GroupId, { label: string; color: string }> = {
-  ournotes: { label: "BanG Dream! Our Notes", color: "rgb(236 72 153 / 0.6)" },
-  bandori: { label: "BanG Dream! Girls Band Party", color: "rgb(56 189 248 / 0.6)" },
+  ournotes: { label: "BanG Dream! Our Notes", color: "rgb(56 189 248 / 0.6)" },
+  bandori: { label: "BanG Dream! Girls Band Party", color: "rgb(236 72 153 / 0.6)" },
 }
 
 export type Birthday = {
